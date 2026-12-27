@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>MedTest</title>
+<meta name="claude:search" content="MedTest: генератор тестов и тренажёр терминов на русском языке. Загрузите словарь или готовые вопросы (.docx, .txt, .csv, .json), выберите варианты ответа или ручной ввод и пройдите тест в стиле Moodle. Светлый минималистичный интерфейс, встроен набор латинских медицинских терминов. Квиз, карточки, quiz maker.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#F4F6F8; --card:#FFF; --ink:#212529; --mute:#667079; --line:#DEE2E6;
+  --teal:#17A2B8; --teal-dark:#0E7485; --teal-soft:#E6F6F9;
+  --ok:#1B7A4B; --ok-soft:#E3F5EC; --ok-line:#7CCBA2;
+  --bad:#B4303C; --bad-soft:#FCE9EB; --bad-line:#E9A1A8;
+}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-wrap:break-word}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid rgba(23,162,184,.45);outline-offset:2px}
+main:focus{outline:none}
+h1,h2,h3,p{margin:0}
+
+/* Шапка */
+header{position:sticky;top:0;z-index:5;background:#fff;box-shadow:0 1px 0 var(--line)}
+.bar{max-width:760px;margin:auto;height:56px;padding:0 16px;display:flex;align-items:center;gap:8px}
+.icon{width:44px;height:44px;margin-left:-10px;border:0;border-radius:8px;background:none;display:grid;place-items:center}
+.icon:hover{background:var(--bg)}
+.brand{font-weight:700;font-size:18px;flex:1}
+.avatar{width:38px;height:38px;border:0;border-radius:50%;background:#CDEFF4;color:var(--teal-dark);font-weight:700;font-size:14px;padding:0}
+
+main{max-width:760px;margin:auto;padding:16px 16px 48px;display:grid;gap:16px}
+.card{background:var(--card);border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.05);padding:20px}
+.stack{display:grid;gap:14px}
+h1{font-size:24px;line-height:1.25}
+h2{font-size:18px;line-height:1.35}
+.mute{color:var(--mute);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.between{justify-content:space-between}
+
+/* Кнопки и поля */
+.btn{min-height:46px;padding:10px 18px;border-radius:8px;border:1px solid var(--line);background:#fff;font-weight:600}
+.btn:hover{border-color:var(--teal)}
+.btn.main{background:var(--teal-dark);border-color:var(--teal-dark);color:#fff}
+.btn.main:hover{background:#0B6070}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.wide{width:100%}
+.link{border:0;background:none;color:var(--teal-dark);font-weight:600;padding:10px 0;min-height:44px;text-align:left}
+.link:hover{text-decoration:underline}
+input[type=text],input[type=number],textarea,select{width:100%;border:1px solid var(--line);border-radius:8px;background:#fff;padding:12px 14px;min-height:48px}
+textarea{min-height:150px;resize:vertical;display:block}
+input:focus,textarea:focus,select:focus{border-color:var(--teal);outline:3px solid rgba(23,162,184,.2)}
+::placeholder{color:#7B858E}
+input[type=radio],input[type=checkbox]{accent-color:var(--teal-dark);width:18px;height:18px;margin:3px 0 0;flex:none}
+.drop{border:2px dashed #B9C3CB;border-radius:12px;padding:26px 16px;display:grid;gap:4px;justify-items:center;text-align:center;cursor:pointer}
+.drop:hover,.drop.over{border-color:var(--teal);background:var(--teal-soft)}
+.drop:focus-within{outline:3px solid rgba(23,162,184,.45);outline-offset:2px}
+.drop svg{color:var(--teal-dark)}
+.sr{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.err{background:var(--bad-soft);color:var(--bad);border-radius:8px;padding:12px 14px}
+summary{cursor:pointer;font-weight:600;color:var(--teal-dark);padding:8px 0}
+pre{margin:8px 0;padding:12px;background:var(--bg);border-radius:8px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap}
+
+/* Настройки */
+fieldset{border:0;margin:0;padding:0;display:grid;gap:10px}
+legend{font-weight:700;padding:0;margin-bottom:10px}
+.pick{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:11px 14px;cursor:pointer}
+.pick:hover{border-color:var(--teal)}
+.pick:has(input:checked){border-color:var(--teal);background:var(--teal-soft)}
+.pick:has(:focus-visible){outline:3px solid rgba(23,162,184,.45)}
+.pick input:focus-visible{outline:none}
+.pick span{flex:1}
+.pick small{display:block;color:var(--mute);font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{position:relative;cursor:pointer}
+.chip input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.chip span{display:block;min-width:56px;text-align:center;border:1px solid var(--line);border-radius:8px;padding:10px 14px;font-weight:600}
+.chip input:checked+span{border-color:var(--teal);background:var(--teal-soft);color:var(--teal-dark)}
+.chip input:focus-visible+span{outline:3px solid rgba(23,162,184,.45)}
+
+/* Вопрос */
+.progress{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.progress i{display:block;height:100%;background:var(--teal)}
+.qhead{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
+.qnum{color:var(--teal);font-weight:700;font-size:13px;text-transform:uppercase}
+.qstate{color:var(--mute);font-size:14px}
+.qtext{font-size:21px;line-height:1.45;font-weight:500;margin:12px 0 18px;white-space:pre-line}
+.hint{color:var(--mute);font-size:14px;margin-bottom:10px}
+.opts{display:grid;gap:10px}
+.opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:13px 14px;cursor:pointer}
+.opt b{font-weight:500;color:var(--mute);min-width:18px}
+.opt span{flex:1}
+.opt:hover{border-color:var(--teal)}
+.opt:has(input:checked){border-color:var(--teal);background:var(--teal-soft);box-shadow:0 0 0 1px var(--teal)}
+.opt:has(:focus-visible){outline:3px solid rgba(23,162,184,.45);outline-offset:2px}
+.opt input:focus-visible{outline:none}
+.locked .opt{cursor:default}
+.locked .opt:not(.ok):not(.bad){border-color:var(--line)}
+.opt.ok,.opt.ok:has(input:checked){border-color:var(--ok-line);background:var(--ok-soft);box-shadow:none}
+.opt.bad,.opt.bad:has(input:checked){border-color:var(--bad-line);background:var(--bad-soft);box-shadow:none}
+.mark{font-weight:600;font-size:14px;flex:none!important}
+.ok .mark{color:var(--ok)}.bad .mark{color:var(--bad)}
+input.ok{border-color:var(--ok-line);background:var(--ok-soft)}
+input.bad{border-color:var(--bad-line);background:var(--bad-soft)}
+.verdict{margin-top:16px;border-radius:8px;padding:13px 16px;background:#EEF1F4}
+.verdict.ok{background:var(--ok-soft)}.verdict.bad{background:var(--bad-soft)}
+.verdict strong{display:block}
+.verdict.ok strong{color:var(--ok)}.verdict.bad strong{color:var(--bad)}
+
+/* Результаты */
+.score{display:flex;align-items:center;gap:20px}
+.ring{--p:0;width:112px;height:112px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:26px;font-weight:700;background:radial-gradient(closest-side,#fff 80%,transparent 81%),conic-gradient(var(--teal) calc(var(--p)*1%),var(--line) 0)}
+.big{font-size:22px;font-weight:700;line-height:1.3}
+.res{border-top:1px solid var(--line);padding:14px 0;display:grid;grid-template-columns:28px minmax(0,1fr);gap:2px 10px}
+.res:last-child{padding-bottom:0}
+.dot{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:700;background:var(--bad-soft);color:var(--bad)}
+.dot.ok{background:var(--ok-soft);color:var(--ok)}
+.res p{grid-column:2;font-size:15px}
+.res .q{font-weight:600;font-size:16px}
+
+/* Меню и диалоги */
+dialog{border:0;padding:20px;color:var(--ink);background:#fff}
+dialog::backdrop{background:rgba(33,37,41,.45)}
+#menu{margin:0;height:100dvh;max-height:none;width:min(320px,86vw);overflow:auto}
+#menu[open]{display:flex;flex-direction:column;gap:16px}
+#ask{border-radius:12px;width:min(400px,calc(100vw - 32px))}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:8px}
+.cell{height:44px;padding:0;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:14px;font-weight:600}
+.cell.done{background:var(--teal-soft);border-color:var(--teal)}
+.cell.ok{background:var(--ok-soft);border-color:var(--ok-line);color:var(--ok)}
+.cell.bad{background:var(--bad-soft);border-color:var(--bad-line);color:var(--bad)}
+.cell.now{box-shadow:0 0 0 2px var(--ink)}
+@media(min-width:700px){main{padding-top:28px}.card{padding:24px}h1{font-size:28px}}
+@media(max-width:480px){.actions .btn{flex:1 1 100%}.nav .btn{flex:1}.ring{width:92px;height:92px;font-size:22px}}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <button class="icon" id="burger" aria-label="Открыть меню"><svg width="22" height="22" viewBox="0 0 22 22" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 5.5h16M3 11h16M3 16.5h16"/></svg></button>
+  <span class="brand">MedTest</span>
+  <button class="avatar" id="avatar" aria-label="Профиль: изменить имя">СТ</button>
+</div></header>
+<main id="app" tabindex="-1"></main>
+<dialog id="menu" aria-label="Меню"></dialog>
+<dialog id="ask" aria-labelledby="askText"></dialog>
+
+<!-- Встроенный набор: содержимое файла «Диф._залік_латинська_мова.docx» -->
+<script type="text/plain" id="deckLatin">
+# Анатомические термины
+Крижовий нервовий вузол – ganglion sacrale
+Хребцева вирізка – incisura vertebralis
+М‘яз, що піднімає повіку – musculus levator palpebrae
+Різцевий отвір – foramen incisivum
+Права нирка – ren dexter
+Ниркові гілки – rami renales
+Зовнішня основа – basis externa
+Перетинчаста ніжка – crus membranaceum
+Лімфатична система– systema lymphaticum
+Перехрестя сухожиль– chiasma tendinum
+Великий крильний хрящ– cartilago alaris major
+Суглоби грудної клітки – articulationes thoracis
+Нижній констриктор (звужувач) глотки – musculus constrictor pharingis inferior
+Ліва частина печінки – pars hepatis sinistra
+М‘язи верхньої кінцівки – musculi membri superioris
+Коротка латеральна ніжка – crus laterale breve
+Крижові хребці – vertebrae sacrales
+Малий вертлюг – throchanter minor
+Суглобова сітка – rete articulate
+Звивини головного (великого) мозку – gyri cerebri
+Повздовжні складки піднебіння – plicae longitodinales palati
+Судини судин – vasa vasorum
+Зв‘язки печінки – ligamenta hepatis
+Медіальний край – margo medialis
+М‘яка оболонка головного мозку – pia mater cerebri
+Артерія сідничного нерва – arteriae nervi ischiadici
+Артерії нирки – arteriae renis
+Гілки перетинки барабана – rami membranae tympanicae
+Легеневий клубок – glomus pulmonale
+М‘яз, що опускає брову – musculus depressor supercilii
+Простий суглоб – articulatio simplex
+М‘язи, що піднімають ребра – musculi levatores costarum
+Центральна нервова система (ЦНС) – systema nervosum centrale
+Задня зубчаста частина - pars dentalis posterior
+Щитоподібний хрящ – cartilago thyr(e)oidea
+Кровоносна судина – vas sanguineum
+Додаткова селезінка – lien accessorius
+Зуби мудрості - dentes serotini
+Склоподібне тіло – corpus vitreum
+Жирове серце – cor adiposum
+Перегородки лобних пазух – septa sinuum frontalium
+Краї лопатки – margines scapulae
+Склепіння глотки – fornix pharyngis
+Судини нервів – vasa nervorum
+Складки райдужної оболонки – plicae iridis
+Апертура клиноподібної пазухи – apertura sinus sphenoidalis
+М‘яз – стиская сечового міхура – musculus sphincter vesicae urinariae
+Задні верхні альвеолярні отвори – foramina alveolaria posterior superior
+Великі і малі м‘язи голови – musculi capitis minores et majores
+Гілки сідничної кістки – rami ossis ischiadici
+Отвір верхньої порожнистої вени – foramen venae cavae superior
+Поперечна зв‘язка лопатки - ligamentum scapulae transversum
+Очні борозни – sulci optici
+Тіло грудного хребця – corpus vertebrae thoracicae
+Верхівка кореня зуба – apex radicis dentis
+Ладонні п‘ястні вени – venae metacarpeae palmares
+Додаткова хребетна вена - vena vertebralis accessoria
+М‘язи – обертачі попереку - musculi rotatores lumbi
+Суглобові поверхні - facies articulares
+Верхній серцевий м‘яз – musculus cardiacus superior
+Широкі зв‘язки матки – ligamenta lata uteri
+Поперечні складки прямої кишки - plicae transversi recti
+Тіло жовчного міхура – corpus vesicae felleae
+Загальне сонне сплетіння – plexus caroticus communis
+Глибока лімфатична судина – vas lymphaticum profundum
+Пазухи селезінки – sinus lienis
+Верхньощелепні відростки – processus maxillaris
+Передня поверхня повік – facies palpebrarum anterior
+М‘яз - розгинач хребта – musculus extensor columnae vertebralis
+Нижня губна артерія – arteria labialis inferior
+Міжкісткові зв‘язки – ligamenti interossei
+Цибулина потиличного рогу – bulbus cornus occipitalis
+Піднебінні канали – canales palatini
+Грудний нервовий вузол – ganglion tharacicum
+Капілярні судини - vasa capilaria
+Печеристі сплетіння раковин – plexus cavernosus concharum
+Пазухи порожнистих вен – sinus venarum cavarum
+Фіброзна піхва пальців кисті – vagina fibrosa digitorum manus
+Додаткова шлункова протока - ductus gastricus accessorius
+Артерії нирок – arteriae renum
+Медіальна поверхня різців – facies medialis dentium incisivorum
+Скронева лінія – linea temporalis
+Решітчастий отвір – foramen ethmoidale
+Внутрішній слухових хід – meatus accusticus internus
+Яремна стінка барабанної порожнини - paries jugularis cavi tympanici
+М‘язова оболонка тонкої кишки - tunica muscularis intestini tenuis
+Короткий променевий розгинач зап‘ястя – musculus extensor brevis carpi
+Сплетіння спинномозкових нервів – plexus nervorum cerebrospinalis
+Верхня і нижня стінка очниці – paries orbitalis superior et inferior
+Червоний кістковий мозок – medulla osseum rubra
+Альвеолярна частина нижньої щелепи – pars alveolaris mandibulare
+Заднє заглиблення барабанної перетинки – recessus posterior membranae tympanieae
+Медіальна стінка очниці – paries medialis orbitae
+Кістки пальців руки - ossa digitorum manus
+Вісцеральна поверхня селезінки– facies visceralis lienis
+Жувальні м‘язи – musculi masseterici
+М‘яз – зморщувач брови – musculus corrugator supercillii
+Міжзубний простір – spatium interdentale
+Ядра черепних нервів – nuclei nervorum cranialium
+Синус порожнистих вен правого предсердя – sinus venarium cavarum atrii cordis dextri
+Праві легеневі вени – venae pulmonales dextrae
+Нижні вени великого мозку – venae inferiores cerebri (encephali)
+Загальна печінкова протока - ductus hepaticus communis
+Потиличний край - margo occipitalis
+Верхівка лівої легені - apex pulmonis sinistri
+Жувальний м‘яз - musculus masseter
+Гребінь малого бугорка - crista tuberculi minoris
+Передня повздовжна зв‘язка – ligamentum longitudinale anterius
+Шийні хребці – vertebrae cervicales
+Міжфалангові суглоби стопи – articulationes interphalangei pedis
+Поперечні піднебінні складки – plicae palatinae transversae
+Тазові ганглії - ganglia pelvina
+Суглоб головки ребра – articulatio capitis costae
+Судини внутрішнього вуха - vasa auris internae
+Хрящ слухової труби - cartilago tubae auditivae
+Нервова система – systema nervosum
+Нижньощелепні лімфатичні вузли – nodi lymphatici mandibulares
+Задня поверхня кам‘янистої частини – facies posterior partis petrosae
+Передня ділянка – regio anterior
+Рухома частина перегородки носа – pars mobilis septi nasi
+Яремний отвір – foramen jugulare
+М‘яз – підіймач верхньої повіки – musculus levator palpebrae superioris
+Верхівка носа – apex nasi
+Хребетні суглоби – articulationes vertebrales
+Розтвір малого кам‘янистого нерва - hiatus nervi petrosi minoris
+Перетинчаста стінка – paries membranacceus
+Довга головка – caput longum
+Поперекові нерви – nervi lumbalees
+М‘язи живота – musculi abdominis
+Зовнішні носові вени – venae nasales externae
+Верхня зв‘язка раковини – ligamentum superius conchae
+Вушна поверхня – facies auricularis
+Крилоподібні відростки клиноподібної кістки – processus pterygoideus ossis sphenoidalis
+Плечовий суглоб – articulatio humeralis
+Короткі задні війні артерії – arteriae ciliares posteriores breves
+М‘яз, що напружує широку фасцію – musculus tensor fasciae latae
+Ділянка п‘ятки – regio calcana
+Нижні шийні серцеві гілки – rami cordici cervicales inferiores
+Печінка рухома – hepar mobile
+Передня поперечна зв‘язка – ligamentum transversum anterius
+Задній бугорок атланта – tuberculum posterius atlantis
+Нижні ділянки кінцівок – regio inferior membrorum
+Суглобові сітки коліна – rete articulares genus
+Передні серединні гілки спинного мозку – rami mediales anteriores medullae spinalis
+М‘яз, що піднімає кут рота – musculus levator anguli oris
+Синуси твердої мозкової оболонки – sinus durae materis
+Язична поверхня різців – facies lingualis dentinum incisivorum
+Склоподібна волога – humor vitreus
+Правий край серця – margo dexter cordis
+Здорове серце – cor sanum
+Латеральна поверхня виличної кістки – facies lateralis ossis zygomatici
+Барабанна стінка равликової протоки – paries tympanicus ductus cochlearis
+Серозна оболонка шлунка – tunica serosa gastris
+Верхні вени губ – venae superiores labiorum
+Долонна шкірна гілка ліктьового нерва – ramus cutaneus palmaris nervi ulnaris
+Верхній стовбур плечового сплетіння – truncus plexus humuralis superior
+Додаткові носові хрящі - cartilagines nasi accessoriae
+Глибокі лімфатичні судини - vasa lymphatica prоfunda
+# Клинические термины
+Перенос патологічного матеріалу з одного місця організму в інше - metastasis
+Процес утворення сечі - uropoesis
+Біль в грудній клітині - stethalgia
+Захворювання шкіри, викликане грибком – dermatomycosis
+Запалення фіброзної капсули - perinephritis
+Омертвіння тканин - necrosis
+Розлад зору – dysopsia
+Обумовлений ураженням печінки - hepatogenus
+Патологічне звуження аорти - aortostenosis
+Бронхіальний спазм - bronchospasmus
+Утруднення дихання - dyspnoё
+Порушення живлення хрящів - chondrodystrophia
+Розтин вени - phlebosclerosis
+Середній зародковий листок - mesoderma
+Запалення середнього вуха - otitis
+Лікування сонцем - heliotherapia
+Наявність крові в сечі - haematuria
+Видалення нігтьової пластини - onychectomia
+Біль в ділянці прямої кишки - proctalgia
+Зародкова клітина кістки – osteoblastus
+Розм‘якшення мозкової тканини - encephalomalacia
+Схильність до кровотеч - haemophylia
+Біль у хребті - rachialgia
+Карта реєстрації пульсу - sphygmogramma
+Утворення каменів у сльозових протоках - dacrycystolithiasis
+Жовчокам‘яна хвороба - cholelishiasis
+Одночасне запалення декількох нервів - polyneuritis
+Наявність гною в сечі - pyuria
+Затвердіння стінки судини - angiosclerosis
+Операція накладання ниркового свища (ниркової фістули) - nephrostomia
+Незначне виділення сечі - oliguria
+Зупинка кровотечі - haemostasis
+Втрата голосу - aphonia
+Нав‘язливий страх хвороби серця - cardiophobia
+Накладання шва на сухожилля - tenoraphia
+Малі разміри верхньої щелепи - micrognathia
+Рентгенологічне дослідження жовчного міхура - cholecystographia
+Сухість шкіри - xerodermia
+Зшивання сухожиль - tenoraphia
+Розлад живлення тканин - dystrophia
+Вимірювання розмірів стопи - podometria
+Звуження пілоруса (привратника) - pylorostenosis
+Малі розміри нижньої щелепи - microgenia
+Запалення піхви - colpitis
+Використання рослин і лікувальних цілях - phythotherapia
+Множинне запалення суглобів - polyorthritis
+Сталість внутрішнього середовища організма - homeostasis
+Прискорене серцебиття - tachycardia
+Збільшення кількості білих кров‘яних тілець – leucocytosis
+Отруєння крові - toxaemia
+Запалення шкіри - dermatitis
+Лікування людей похилого віку - geriatria
+Огляд стравоходу, шлунка і дванадцятипалої кишки - oesophagogastroduodenoscopia
+Недостатнє виділення слюни - olygosialia (hyposialia)
+Односторонній парез - hemoparesis
+Звуження сечівника - urethrostenosis
+Зрощення хрящів - synchondrosis
+Біль у кінцівці - acroalgia
+Збільшення частоти дихання (Прискорення дихання) - tachypnoe
+Запалення сірої речовини спинного мозку - poliomyelitis
+Відновлювальна операція на гортані - laryngoplastica
+Запалення спинного мозку - myelitis
+Білокрів‘я - leucoaemia
+Запалення дивертикула - diverticulitis
+Розсічення ясен - ulotomia
+Недостатня кількість еритроцитів - erythrocytopenia
+Розм‘якшення хребців - spondylomalacia
+Запалення всіх оболонок вени - panphlebitis
+Лікування водою - hydrotherapia
+Звуження кардіального гирла шлунка - cordiostenosis
+Ламкість нігтів - onychoschisis
+Зрощення кісток - synostosis
+Брижа яєчника - mesovarium
+Гноєродний - pyogenus
+Схильність до судом - spasmophilia
+Серцевий удар - cardioplegia
+Грижа мозкової оболонки - meningocele
+Гангренозний аденіт – adenitis gangraenosa
+Параліч нервів - neuroplegia
+Наявність лімфи в крові - chylaemia
+Пухлина лімфоїдної тканини - lymphoma
+Запалення пазухи - sinusitis
+Множинне запалення нервів - polyneuritis
+Запалення слюнної залози - sialadenitis
+Кровотеча з язика - glossorrhagia
+Вимірювання розмірів грудної клітки - stethometria
+Кровотеча після видалення зуба - urorrhagia
+Витікання гною - pyorrhoea
+М‘язева слабкість - myasthenia
+Водобоязнь - hydrophobia
+Порушення тонусу - dystonia
+Розширення лімфатичних судин - lymphadenectasia
+Підвищення вмісту цукру в крові - hyperglycaemia
+Розщелина губи - cheloschisis
+Рясне виділення сечі - polyuria
+Запалення тканини, яка оточує бронх - parabronehitis
+Відсутність дихання - apnoe
+Гнійне захворювання шкіри - pyodermia
+Біль в кістці - osteoalgia
+Брижа шлунка - mesogastrium
+Розширення артерій - arteriectasia
+Зсув верхньої щелепи назад - retrognathia
+Підвищена чутливість - hyperaesthesia
+Збільшення печінки - hepatomegalia
+Застій крові - heamostasis
+Запалення внутрішньої оболонки вен - endophlebitis
+Викликаний психічними причинами - psychogenus
+Головний біль - cephalgia
+Історія стану хворого після закічнчення лікування або виписки - catamnesis
+Зсув верхньої щелепи вперед - prognatia
+Заільнення нерва від рубців - neurolysis
+Накладання шва на печінку - hepatoraphia
+Рентгенологічне дослідження голови - cephalographia
+Захворювання кінцівок - acropathia
+Параліч язика - glossoplegia
+Спільне існування двох організмів - symbiosis
+Втрата пам‘яті - amnesia
+Перетворення одного типу тканини в інший - metaplosia
+Виділення молочного соку з сечею - chyluria
+Біль в селезінці - splenalgia
+З‘ясування подій, які передували захворюванню - anamnesis
+Розтин черева - laparotomia
+Оживлення - reanimatio
+Розщілина піднебіння - uranoschisis
+Запалення повіки - blepharitis
+Кишечна кровотеча - enterorrhagia
+Скупчення гною в порожнині - empyema
+Боязнь світла - photophobia
+Спазм судин - angiospasmus
+Неможливість ковтання - aphalgia
+Недостатня кількість тромбоцитів - trombocytopenia
+Пересадка тканин від однієї людини іншій - allotransplantatio
+Брижа тонкої кишки - mesenterium
+Той, що походить від крові - haematogenus
+Наявність рідини в матці - hydrometrium
+Витікання молока - galactorrhoea
+Слабоумство – oligophrenia ( demeutia )
+Ослаблення пам’яті - asthenomnesia (hypomnesia)
+Інструмент для розширення прямої кишки - proctouerynter
+Запалення головного мозку - encephalitis
+Рентгенографія маткових труб - salpingographia
+Відновлювальна операція піднебіня - uranoplastica
+Вдох - inspiratio
+Відстутність настрою - apathia
+Виродження - degeneratio
+Усунення чи відсутність відчуття болю - analgesia
+Запалення рогівки ока - keratitis
+Вроджене зміщення органа - ectopia
+Походження, розвиток хвороби - patogenus
+Запалення підшлункової залози – pancreatitis
+# Фармация и рецептура
+Гідрохлорид хініну - Chinini hydrochloridum
+Олія какао, скільки потрібно, щоб утворилась свічка – Oleum Cacao, quantum satis ut fiat suppositorium
+Жовчогінний збір – species cholagogae
+Концентрований розчин перекису водню – solutio Hydrogenii peroxydi concentrata
+Кореневища валеріани – rhizomata Valerianae
+Кофеїн-бензоат натрію – coffeinum-natrii benzoas
+Лінімент синтоміцину – linimentum Synthomycini
+Порошок кореня ревеню – pulvis radicis Rhei
+Екстракт кропиви – extractum Urticae
+Видай такі дози числом 30 – Da tales doses numero 30
+Сульфіт магнію – Magnesii sulfis
+Емульсія м‘ятної олії – Emulsum olei menthae
+Пшеничний крохмаль – Amylum Tritici
+Бруньки і листя берези – gemmae et folia Betulae
+Ефір для наркозу – Aether pro narcosi
+Лактат кальцію – Calcii lactas
+Змішай, щоб утворився збір – Misce, fiant species
+Персикова олія – Oleum persicorum
+Гранули амідопірину – granulae Amydopyrini
+Таблетки «Цитохром» - Tabulettae “Citochromum”
+Змішай, щоб утворилась мазь – Misce, fiat unguentum
+Етазол проти ангіни – aethazolum contra anginam
+Спиртовий розчин йоду – solutio Iodi spirituosa
+Драже аскорбінової кислоти – dragee acidi ascorbinici
+Відвар кори крушини – decoctum corticis Frangulae
+Екстракт ромашки – extractum chamomillae
+Вода для ін‘єкцій – aqua pro injectionibus
+Палена магнезія – Magnesia usta
+Свічки з іхтіолом – suppositoria cum Ichthyolo
+Таблетки фосфату олеандоміцину, покриті оболонкою – tabulettae Oleandomycini phosphatis obductae
+Розчин нікотинової кислоти – solutio acidi nicotinici
+Вагінальні супозиторії з новокаїном – suppositoria vaginalia cum Novocaino
+Екстракт тисячолистника – extractum millefolii
+Нашатирний спирт – solutio Ammonii caustici
+Оливкова олія - oleum Olivarium
+Основний нітрат вісмуту з екстрактом красавки – Bismuthi subnitras cum extracto Bellodonnae
+Настойка звіробою – Tinctura hyperici
+Свіжий сік алое – succus Aloes recens
+Ліки проти кашлю – medicamentum contra tussim
+Слиз пшеничного крохмалю – mucilago Amyli Tritici
+Касторова олія – oleum Ricini
+Спиртовий розчин фурациліну – solutio Furacilini spirituosa
+Етиловий спирт – spiritus Aeticulus
+Розчин борної кислоти в темній склянці – solutio acidi borici in vitro nigro
+Шлунковий збір – species gastricae
+Очна тетрациклінова мазь – unguentum tetrocyclini ophtalmicum
+Масляний розчин ретинолу – solutio Retinoli oleosa
+Гідрокарбонат натрію – Natrii hydrocarbonas
+Простий свинцевий пластир – emplastrum Plumbi simplex
+Таблетки нітрогліцерину – tabulettae Nitroglycerini
+Листя конвалії – folia Convallariae
+Чистий йод – Iodum purum
+Рідкий екстракт красавки – extractum Belladonae fluidum
+Концентрована оцтова кислота - acidum Aceticum concentratum
+Камфорна олія для зовнішнього використання – Oleum Camphorae ad usum externum
+Сироп плодів шипшини – sirupus fructus Rosae
+Порошок оксиду ртуті – pulvis Hydrargiri oxydi
+Пілюльна маса – massa pilularum
+Нашатирно-анісові каплі – liquor Ammonii anisatus
+Жовчогінний збір – species diureticae
+Настій листя м‘яти перцевої – infusum foliorum Menthae piperitae
+Настойка глоду – tinctura crataegi
+Насіння льону – semina Lini
+Настойка трави термопсису – tinctura herbae thermopsidis
+Мазь жовтого оксиду ртуті – unguentum Hydrargiri oxydi flavi
+Очні плівки - lamellae ophtalmicae
+Сухий екстракт горицвіту весняного – extractum Adonidis vernalis siccum
+Ізотонічний розчин хлориду натрію – solutio Natrii chloridi isotonicae
+Емульсія персикової олії – emulsum olei Persicorum
+Складний лінімент стрептоциду – linimentum streptocidi compositum
+Розчин нітриту натрію в таблетках – solutio Natrii nitris in tabulettis
+Концентрований розчин пероксиду водню – solutio Hydrogenii peroxydi concentrata
+Таблетки оротату калію для дітей – tabulettae Kalii orotatis pro infantibus
+Грудний збір – species pectorales
+Соняшникова олія – oleum Helianthi
+Розчин арсенату натрію для ін‘єкцій – solutio Natrii arsenatis pro injectionibus
+Сироп алое із залізом – sirupus Aloes cum Ferro
+Порошок листків наперстника (наперстянки) – pulvis foliorum digitalis
+Цитрат міді – Cupri citras
+Розчин димедролу в шприц-тюбиках – solutio Dimedroli in spritz-tubulis
+Барбітал-натрій в таблетках - Barbitalum-natrium in tabulettis
+Мазь основного нітрату вісмуту – unguentum Bismuthi subnitratis
+Таблетки фосфату олеандоміцину– tabulettae Oleandomycini phosphatis
+Розчин борної кислоти – solutio acidi borici
+Очищена сірка – sulfus deparatum
+Розчин нітрату натрію – solutio Natrii nitratis
+Оксид ртуті – Hydrargii oxydum
+Жовтий оксид ртуті – Hydrargiri oxydium flavum
+Настій трави горицвіта весняного – infusum herbae Adonidis vernalis
+Фосфат кодеїну – Codeini phosphas
+Мазь гідрохлориду тетрацикліну – unguentum Tatraciclini hydrochloridi
+Розчин фосфату кофеїну – solutio Coffeini phospatis
+Настойка конвалії – tinctura Convallariae
+Нітрат стрихніну – strychnini nitras
+Розчин пропіонату медротестрону в олії - solutio medrotestroni propionatis oleosa
+Порошок осадженої сірки – pulvis sulfuris praecipitati
+Біла ртутна мазь – unguentum Hydrargiri album
+Настій кореня валеріани – infusum radicis Valerianae
+Очні плівки з дикаїном– lamellae ophtalmicae cum Dicaino
+Розчин розчинного стрептоциду – solutio streptocidi solubilis
+Суспензія гідроксиду алюмінію– suspensio Aluminii hydroxydi
+Сульфат магнію - Magnesii sulfas
+Очні плівки з сульфатом неоміцину - lamelae ophtalmicae cum Neomycini sulfate
+Основний карбонат натрію – Natrii subcarbonas
+Розчин гідроброміду скополаміну– solutio Scopolamini hydrobromidi
+Настій кореня алтеї – infusum radicis Altaeae
+Сульфат калію – Kalii sulfas
+Дибазор з папаверином - Dibasolum cum Papaverino
+Хлорид натрію – Natrii chloridum
+Емульсія нафталану– emulsum Naphtalini
+Протиастматичний збір – species antiasthmaticae
+Таблетки проти кашлю – tabulettae contra tussim
+Таблетки валеріани, покриті оболонкою – tabulettae Valerianae obductae
+Порошок ампіциліну для суспензій – pulvis Ampicilini pro suspensionibus
+Свічки з димедролом для дітей – suppositoria cum dimedrolo pro infantibus
+Кореневища з коренями валеріани – rhizoma cum radicibus Valerianae
+Скільки потрібно – quantum satis
+Масляний розчин нітрогліцерину – infusum Nitroglycerini oleosum
+Слиз насіння льону –mucilago seminis Lini
+На вимогу – per se
+Складний лінімент метилсаліцилату - linimentum Methilsalicilatis compositum
+Аерозоль «Оксикорт» - aerosolum “Oxycortum”
+Гідрохлорид ефедрину – Ephedrini hydrochloridum
+Рідний екстракт глоду – extractum Crataegi fluidum
+Ацетилсаліцилова кислота – acidum acetylsalicylicum
+Цинкова паста – pasta Zinci
+Нікотинова кислота в ампулах - acidum nicotinicum in ampullis
+Таблетки глютамінової кислоти, покриті оболонкою – tabulettae acidi glutamicini abductae
+Оксид магнію – Magnesii oxydum
+Нітрат срібла – Argenti nitras
+</script>
+
+<script type="text/plain" id="deckSample">
+1. Какая камера сердца выбрасывает кровь в аорту?
+a) Правое предсердие
+b) Правый желудочек
+c) Левое предсердие
+*d) Левый желудочек
+
+2. Какой витамин синтезируется в коже под действием ультрафиолета?
+a) Витамин A
+b) Витамин C
+c) Витамин D
+d) Витамин K
+Ответ: c
+
+3. Сколько шейных позвонков у человека?
+5
+*7
+12
+4
+
+4. Какой гормон снижает уровень глюкозы в крови?
+a) Глюкагон
+b) Инсулин
+c) Адреналин
+d) Кортизол
+Ответ: Инсулин
+
+5. Какие клетки крови переносят кислород?
+a) Лейкоциты
+b) Тромбоциты
+*c) Эритроциты
+d) Лимфоциты
+
+6. Как называется самая длинная кость человека?
+a) Плечевая кость
+*b) Бедренная кость
+c) Большеберцовая кость
+d) Локтевая кость
+</script>
+
+<script>
+'use strict';
+{
+/* ═════════ Утилиты ═════════ */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clean = s => String(s ?? '').replace(/[\u00a0\u200b\ufeff]/g, ' ').replace(/[ \t]+/g, ' ').trim();
+const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const num = n => n.toFixed(2).replace('.', ',');
+const plural = (n, one, few, many) => { const a = n % 10, b = n % 100; return a === 1 && b !== 11 ? one : a > 1 && a < 5 && (b < 12 || b > 14) ? few : many; };
+const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
+
+/* Кириллические двойники латинских букв: в файлах часто встречается «prоfunda» с русской «о» */
+const TWINS = {а:'a',в:'b',с:'c',е:'e',ё:'e',н:'h',і:'i',к:'k',м:'m',о:'o',р:'p',т:'t',у:'y',х:'x','ë':'e'};
+const fold = w => w.replace(/[авсеёніікмортухë]/g, c => TWINS[c] || c);
+
+/* Нормализация для сравнения: регистр, пробелы, виды апострофов, кавычек и тире */
+function norm(s) {
+  return clean(s).normalize('NFC').toLowerCase()
+    .replace(/[‘’ʼ`´′]/g, "'").replace(/[«»“”„]/g, '"').replace(/[–—−]/g, '-')
+    .replace(/\s+/g, ' ').replace(/([(\["])\s+/g, '$1').replace(/\s+([)\]",.;])/g, '$1').replace(/[.;,]+$/, '')
+    .split(' ').map(w => /[a-z]/.test(w) ? fold(w) : w.replace(/ё/g, 'е')).join(' ').trim();
+}
+
+/* Допустимые варианты написания: «thyr(e)oidea», «olygosialia (hyposialia)», «дом / здание» */
+function variants(answer) {
+  const out = new Set();
+  const words = s => norm(s).split(' ').filter(Boolean).length;
+  for (const part of [answer, ...String(answer).split(/\s*;\s*|\s+\/\s+/)]) {
+    if (!clean(part)) continue;
+    out.add(norm(part));
+    const m = part.match(/\(([^()]*)\)/);
+    if (!m) continue;
+    const without = part.replace(/\([^()]*\)/g, '');
+    if (clean(without)) out.add(norm(without));
+    out.add(norm(part.replace(/[()]/g, '')));
+    if (clean(m[1]) && /(^|\s)\(/.test(part) && words(m[1]) === words(without)) out.add(norm(m[1]));
+  }
+  out.delete('');
+  return out;
+}
+const textMatches = (input, correct) => { const v = norm(input); return !!v && correct.some(c => variants(c).has(v)); };
+
+/* ═════════ Чтение файлов ═════════ */
+function decode(buf) {
+  const b = new Uint8Array(buf);
+  if (b[0] === 0xFF && b[1] === 0xFE) return new TextDecoder('utf-16le').decode(buf);
+  if (b[0] === 0xFE && b[1] === 0xFF) return new TextDecoder('utf-16be').decode(buf);
+  try { return new TextDecoder('utf-8', {fatal: true}).decode(buf); }
+  catch { return new TextDecoder('windows-1251').decode(buf); }
+}
+
+/* Минимальный распаковщик ZIP: .docx — это архив с XML внутри */
+async function unzip(buf, wanted) {
+  const v = new DataView(buf), out = {};
+  let e = buf.byteLength - 22;
+  while (e >= 0 && v.getUint32(e, true) !== 0x06054b50) e--;
+  if (e < 0) throw new Error('Файл повреждён или это не .docx.');
+  let p = v.getUint32(e + 16, true);
+  for (let n = v.getUint16(e + 10, true); n > 0; n--) {
+    const method = v.getUint16(p + 10, true), size = v.getUint32(p + 20, true);
+    const nl = v.getUint16(p + 28, true), xl = v.getUint16(p + 30, true), cl = v.getUint16(p + 32, true), at = v.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(new Uint8Array(buf, p + 46, nl));
+    if (wanted.includes(name)) {
+      const start = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true);
+      const data = new Blob([new Uint8Array(buf, start, size)]);
+      if (method === 0) out[name] = await data.text();
+      else {
+        if (!('DecompressionStream' in window)) throw new Error('Браузер устарел и не открывает .docx. Скопируйте текст документа и вставьте его в поле ниже.');
+        out[name] = await new Response(data.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+      }
+    }
+    p += 46 + nl + xl + cl;
+  }
+  return out;
+}
+
+async function readDocx(buf) {
+  const files = await unzip(buf, ['word/document.xml', 'word/numbering.xml']);
+  if (!files['word/document.xml']) throw new Error('В файле нет текста документа Word.');
+  const parse = s => new DOMParser().parseFromString(s, 'application/xml');
+  const all = (n, t) => [...n.getElementsByTagName('w:' + t)], one = (n, t) => n.getElementsByTagName('w:' + t)[0];
+  const val = n => n?.getAttribute('w:val');
+  /* Списки с буквенной нумерацией (a, b, c) — это варианты ответа; буквы в тексте не хранятся */
+  const letterLists = new Set();
+  if (files['word/numbering.xml']) {
+    const x = parse(files['word/numbering.xml']), abs = {};
+    for (const a of all(x, 'abstractNum')) abs[a.getAttribute('w:abstractNumId')] =
+      all(a, 'lvl').filter(l => /Letter|russian/i.test(val(one(l, 'numFmt')) || '')).map(l => l.getAttribute('w:ilvl'));
+    for (const n of all(x, 'num')) for (const l of abs[val(one(n, 'abstractNumId'))] || []) letterLists.add(n.getAttribute('w:numId') + '/' + l);
+  }
+  let run = 0;
+  const para = p => {
+    let s = '';
+    for (const n of p.getElementsByTagName('*')) {
+      if (n.nodeName === 'w:t') s += n.textContent;
+      else if (n.nodeName === 'w:tab' && n.parentNode.nodeName === 'w:r') s += '\t';
+      else if (n.nodeName === 'w:br' || n.nodeName === 'w:cr') s += '\n';
+      else if (n.nodeName === 'w:noBreakHyphen') s += '-';
+    }
+    const pr = one(p, 'numPr');
+    if (pr && letterLists.has(val(one(pr, 'numId')) + '/' + (val(one(pr, 'ilvl')) || '0')) && clean(s)) return LETTERS[run++ % 26] + ') ' + s;
+    run = 0;
+    return s;
+  };
+  const lines = [];
+  for (const n of one(parse(files['word/document.xml']), 'body').children) {
+    if (n.nodeName === 'w:tbl') {
+      for (const tr of all(n, 'tr')) lines.push(all(tr, 'tc').map(c => clean(all(c, 'p').map(para).join(' '))).filter(Boolean).join('\t'));
+    } else if (n.nodeName === 'w:p') lines.push(para(n));
+    else for (const p of all(n, 'p')) lines.push(para(p));
+  }
+  return lines.join('\n');
+}
+
+/* ═════════ Парсер ═════════
+   Результат: {type:'dict', entries:[{a,b,sec}], skipped} или {type:'quiz', questions:[{q,options,correct,sec}], skipped} */
+const NUMBERED = /^(\d{1,4})\s*([.)])(?!\d)\s*/;
+const LABELED = /^([*+✓✔]?)\s*\(?([a-zа-яіїєґ])\s*[).]\s*([*+✓✔]?)\s*(?=\S)/i;
+const STAR = /^[*✓✔]\s*(?=\S)/;
+const ANSWER = /^(?:правильн\S*\s+(?:ответ\S*|відповід\S*)|верн\S*\s+ответ\S*|ответ\S*|відповід\S*|correct(?:\s+answer)?|answer)\s*[:=\-–—]\s*/i;
+const scripts = s => (/[а-яёіїєґ]/i.test(s) ? 1 : 0) + (/[a-z]/i.test(s) ? 2 : 0);
+
+/* Делит строку на «слово» и «перевод». Если разделителей несколько — выбирает тот, что стоит на границе алфавитов */
+function splitPair(line) {
+  const found = [];
+  for (const m of line.matchAll(/\t+|\s+[-–—−]+(?=\s|\S)|[-–—−]+\s+|[–—]|\s*=\s*|\s*:(?=\s)|\s+:/g)) found.push([m.index, m[0].length]);
+  if (!found.length) {
+    const m = [...line.matchAll(/[-:;]/g)];
+    if (m.length === 1) found.push([m[0].index, 1]);
+  }
+  let best = null;
+  for (const [i, len] of found) {
+    const a = clean(line.slice(0, i)), b = clean(line.slice(i + len).replace(/^\s*[-–—=:]+\s+/, ''));
+    if (!a || !b) continue;
+    const x = scripts(a), y = scripts(b);
+    const score = line[i] === '\t' ? 3 : x && y && !(x & y) ? 2 : x !== y ? 1 : 0;
+    if (!best || score > best.score) best = {a, b, score};
+  }
+  return best;
+}
+
+function parseDict(text) {
+  const entries = [], skipped = [];
+  let sec = '';
+  for (const raw of text.split(/\r?\n/)) {
+    let line = raw.replace(/[\u00a0\u200b\ufeff]/g, ' ').trim();
+    if (!line) continue;
+    if (/^#+\s*\S/.test(line)) { sec = clean(line.replace(/^#+/, '')); continue; }
+    line = line.replace(NUMBERED, '').replace(/^[•·●▪*]\s*|^[-–—]\s+/, '');
+    const pair = splitPair(line);
+    if (pair) entries.push({a: pair.a, b: pair.b, sec});
+    else if (/:$/.test(line)) sec = clean(line.replace(/:$/, ''));
+    else if (line) skipped.push(clean(raw));
+  }
+  return {type: 'dict', entries, skipped};
+}
+
+function resolveAnswer(ans, options, labels) {
+  const same = options.findIndex(o => norm(o) === norm(ans));
+  if (same >= 0) return [options[same]];
+  const keys = clean(ans).toLowerCase().split(/\s*[,;]\s*|\s+/).map(k => k.replace(/[().]/g, ''));
+  const hit = keys.map(k => {
+    if (/^\d+$/.test(k)) return +k - 1;
+    let i = labels.indexOf(k);
+    if (i < 0) i = labels.map(fold).indexOf(fold(k));
+    return i >= 0 ? i : !labels.some(Boolean) && k.length === 1 ? LETTERS.indexOf(fold(k)) : -1;
+  });
+  if (hit.length && hit.every(i => i >= 0 && i < options.length)) return [...new Set(hit)].map(i => options[i]);
+  const m = clean(ans).match(/^\(?([a-zа-яіїєґ])\s*[).]\s*(.+)$/i);   // «b) Инсулин»
+  return m ? resolveAnswer(m[2], options, labels) : null;
+}
+
+function finishQuestion(c) {
+  const seen = new Set(), options = [], labels = [];
+  c.options.forEach(o => { if (!seen.has(o.text)) { seen.add(o.text); options.push(o.text); labels.push(o.label || ''); } });
+  let correct = [...new Set(c.options.filter(o => o.star).map(o => o.text))];
+  if (c.answer) {
+    const r = resolveAnswer(c.answer, options, labels);
+    if (r) correct = r;
+    else if (!options.length) correct = [c.answer];
+    else if (!correct.length && clean(c.answer).length > 1) { options.push(c.answer); correct = [c.answer]; }
+  }
+  return {q: c.q, options, correct, sec: c.sec || ''};
+}
+
+function parseQuiz(text) {
+  const raw = [];
+  let cur = null, gap = true, sec = '', marks = 0;
+  const start = (q, numbered) => { cur = {q, numbered, options: [], answer: '', sec}; raw.push(cur); };
+  for (const source of text.split(/\r?\n/)) {
+    const line = clean(source);
+    if (!line) { gap = true; continue; }
+    if (/^#+\s*\S/.test(line)) { sec = clean(line.replace(/^#+/, '')); cur = null; continue; }
+    const ans = line.match(ANSWER), lab = line.match(LABELED), star = line.match(STAR), n = line.match(NUMBERED);
+    if (ans && cur) { marks++; cur.answer = clean(line.slice(ans[0].length)); }
+    else if (lab && cur && !cur.answer) {
+      /* Обычные строки перед первым «a)» — продолжение многострочного вопроса */
+      if (cur.options.length && cur.options.every(o => !o.label && !o.star)) { cur.q += '\n' + cur.options.map(o => o.text).join('\n'); cur.options = []; }
+      marks++;
+      cur.options.push({text: clean(line.slice(lab[0].length)), label: lab[2].toLowerCase(), star: !!(lab[1] || lab[3])});
+    }
+    else if (star && cur && !cur.answer) { marks++; cur.options.push({text: clean(line.slice(star[0].length).replace(NUMBERED, '')), star: true}); }
+    else {
+      const numOpt = n && cur && !cur.answer && +n[1] === cur.options.length + 1 && (!cur.numbered || (cur.numbered === '.' && n[2] === ')'));
+      const fresh = !cur || cur.answer || (!numOpt && (gap || cur.options.some(o => o.label) || (n && cur.options.length)));
+      const body = n ? clean(line.slice(n[0].length)) : line;
+      if (fresh) start(body, n && n[2]);
+      else cur.options.push({text: numOpt ? body : line.replace(/^[-–—•]\s+/, '')});
+    }
+    gap = false;
+  }
+  const questions = [], skipped = [];
+  for (const c of raw) {
+    const q = finishQuestion(c);
+    if (q.q && q.correct.length && (q.options.length !== 1 || c.answer)) questions.push(q); else skipped.push(c.q);
+  }
+  return {type: 'quiz', questions, skipped, marks};
+}
+
+function parseCsv(text) {
+  const head = text.split(/\r?\n/).find(l => l.trim()) || '';
+  const count = d => head.split(d).length - 1;
+  const d = [';', '\t', ','].sort((x, y) => count(y) - count(x))[0];
+  if (!count(d)) return null;
+  const rows = []; let row = [], cell = '', quoted = false;
+  for (let i = 0; i <= text.length; i++) {
+    const c = text[i];
+    if (quoted) { if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; } else if (c === '"' || c === undefined) { quoted = false; if (c === undefined) i--; } else cell += c; }
+    else if (c === '"' && !cell.trim()) { quoted = true; cell = ''; }
+    else if (c === d) { row.push(clean(cell)); cell = ''; }
+    else if (c === '\n' || c === undefined) { row.push(clean(cell)); if (row.some(Boolean)) rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  const isHead = rows[0].filter(c => /^(вопрос|питання|question|слово|термин|термін|term|word|перевод|переклад|translation|определение|definition|ответ|відповідь|answer|correct.*|правильн.*|вариант.*|option.*|[a-e])$/i.test(c)).length >= 2;
+  const header = isHead ? rows.shift() : [];
+  if (Math.max(0, ...rows.map(r => r.length)) <= 2 || (!isHead && rows.every(r => r.filter(Boolean).length <= 2)))
+    return {type: 'dict', entries: rows.filter(r => r[0] && r[1]).map(r => ({a: r[0], b: r[1], sec: ''})), skipped: rows.filter(r => !r[0] || !r[1]).map(r => r.join(' '))};
+  let col = header.findIndex(h => /^(ответ|відповідь|answer|correct.*|правильн.*)$/i.test(h));
+  const questions = [], skipped = [];
+  for (const r of rows) {
+    const cells = [...r]; if (col < 0) while (cells.length && !cells[cells.length - 1]) cells.pop();
+    const at = col < 0 ? cells.length - 1 : col;
+    const opts = cells.filter((c, i) => i && i !== at && c);
+    const c = {q: cells[0], options: opts.map((o, i) => ({text: clean(o.replace(STAR, '')), label: LETTERS[i], star: STAR.test(o)})), answer: cells[at] || ''};
+    const q = finishQuestion(c);
+    if (q.q && q.correct.length) questions.push(q); else skipped.push(r.join(' '));
+  }
+  return {type: 'quiz', questions, skipped};
+}
+
+function parseJson(data) {
+  const entries = [], questions = [], skipped = [];
+  const get = (o, keys) => { for (const k of Object.keys(o)) if (keys.includes(k.toLowerCase())) return o[k]; };
+  const plain = v => typeof v === 'string' || typeof v === 'number';
+  const walk = (x, sec) => {
+    if (Array.isArray(x)) {
+      if (x.length === 2 && x.every(plain)) entries.push({a: clean(x[0]), b: clean(x[1]), sec});
+      else x.forEach(i => i && typeof i === 'object' ? walk(i, sec) : skipped.push(String(i)));
+      return;
+    }
+    const q = get(x, ['question', 'q', 'вопрос', 'питання', 'text']);
+    const opts = get(x, ['options', 'answers', 'variants', 'choices', 'варианты', 'варіанти']);
+    const ans = get(x, ['correct', 'answer', 'correctanswer', 'correct_answer', 'correctindex', 'ответ', 'правильный', 'відповідь']);
+    if (plain(q) && (opts || ans !== undefined)) {
+      const list = (Array.isArray(opts) ? opts : Object.values(opts || {})).map((o, i) => {
+        const obj = o && typeof o === 'object', t = clean(obj ? get(o, ['text', 'answer', 'value', 'label', 'текст']) : o);
+        return {text: clean(t.replace(STAR, '')), label: Array.isArray(opts) || !opts ? LETTERS[i] : Object.keys(opts)[i].toLowerCase(), star: STAR.test(t) || !!(obj && get(o, ['correct', 'iscorrect', 'is_correct', 'right']))};
+      });
+      for (const a of [ans].flat()) {
+        if (typeof a === 'number' && list[a]) list[a].star = true;      // числовой индекс — с нуля
+        else if (a !== undefined && Array.isArray(ans)) { const r = resolveAnswer(String(a), list.map(o => o.text), list.map(o => o.label)); list.forEach(o => { if (r?.includes(o.text)) o.star = true; }); }
+      }
+      const r = finishQuestion({q: clean(q), options: list, answer: typeof ans === 'string' || (typeof ans === 'number' && !list.length) ? String(ans) : '', sec});
+      if (r.q && r.correct.length) questions.push(r); else skipped.push(clean(q));
+      return;
+    }
+    const a = get(x, ['word', 'term', 'front', 'слово', 'термин', 'термін']), b = get(x, ['translation', 'definition', 'back', 'meaning', 'перевод', 'переклад', 'определение', 'визначення']);
+    if (plain(a) && plain(b)) { entries.push({a: clean(a), b: clean(b), sec}); return; }
+    for (const [k, v] of Object.entries(x)) {
+      if (plain(v)) entries.push({a: clean(k), b: clean(v), sec});
+      else if (v && typeof v === 'object') walk(v, /^(questions|items|data|words|terms|cards|вопросы|слова)$/i.test(k) || Array.isArray(x) ? sec : k);
+    }
+  };
+  if (data && typeof data === 'object') walk(data, '');
+  return questions.length ? {type: 'quiz', questions, skipped: [...skipped, ...entries.map(e => e.a)]} : {type: 'dict', entries, skipped};
+}
+
+function parseAny(text, name = '', format = 'auto') {
+  const t = text.trim();
+  if (/\.json$/i.test(name) || /^[[{]/.test(t)) {
+    try { return parseJson(JSON.parse(t)); }
+    catch { if (/\.json$/i.test(name)) throw new Error('Файл .json содержит ошибку и не читается. Проверьте скобки, кавычки и запятые.'); }
+  }
+  if (/\.csv$/i.test(name)) { const r = parseCsv(text); if (r && (r.entries || r.questions).length) return r; }
+  if (format === 'dict') return parseDict(text);
+  const quiz = parseQuiz(text);
+  if (format === 'quiz') return quiz;
+  const dict = parseDict(text);
+  const isQuiz = quiz.questions.length && (quiz.marks >= quiz.questions.length * 2 || quiz.questions.length >= dict.entries.length || quiz.questions.length > quiz.skipped.length);
+  return isQuiz ? quiz : dict;
+}
+
+/* ═════════ Состояние ═════════ */
+const KEY = 'medtest-v1';
+const DEFAULTS = {mode: 'choice', dir: 'ab', shuffle: true, shuffleOpts: false, feedback: 'now', count: '20', off: []};
+let S = {view: 'home', name: '', draft: '', format: 'auto', deck: null, set: {...DEFAULTS}, test: null};
+let error = '', filter = 'all';
+try { const old = JSON.parse(localStorage.getItem(KEY)); if (old && old.set) S = {...S, ...old, set: {...DEFAULTS, ...old.set}}; } catch {}
+if (S.view !== 'home' && !S.deck) S.view = 'home';
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
+
+/* ═════════ Составление теста ═════════ */
+const sections = () => [...new Set((S.deck.entries || S.deck.questions).map(x => x.sec))];
+
+/* Все вопросы по текущим настройкам. Повторы объединяются: любой из их ответов считается верным */
+function pool() {
+  const on = x => !S.set.off.includes(x.sec), map = new Map();
+  if (S.deck.type === 'quiz') return S.deck.questions.filter(on);
+  const flip = S.set.dir === 'ba';
+  for (const e of S.deck.entries) {
+    const q = flip ? e.b : e.a, a = flip ? e.a : e.b, k = norm(q);
+    const old = map.get(k);
+    if (old) { if (!old.correct.some(c => norm(c) === norm(a))) old.correct.push(a); old.on ||= on(e); }
+    else map.set(k, {q, correct: [a], sec: e.sec, on: on(e)});
+  }
+  return [...map.values()].filter(x => x.on);
+}
+
+/* Неправильные варианты: сначала похожие термины того же раздела, чтобы угадать было сложнее */
+function distractors(item, all, n) {
+  const stems = s => norm(s).split(' ').map(w => w.slice(0, 4)).filter(w => w.length > 2);
+  const right = item.correct[0], mine = stems(right), taken = new Set(item.correct.map(norm));
+  const ranked = [];
+  for (const o of all) for (const c of o.correct) {
+    const k = norm(c);
+    if (taken.has(k)) continue;
+    taken.add(k);
+    const common = stems(c).filter(w => mine.includes(w)).length;
+    ranked.push([(o.sec === item.sec ? 2 : 0) + Math.min(common, 2) * 1.2 - Math.min(Math.abs(c.length - right.length) / 15, 1.5) + Math.random() * 1.5, c]);
+  }
+  return ranked.sort((x, y) => y[0] - x[0]).slice(0, n).map(r => r[1]);
+}
+
+function makeItem(src, all, i) {
+  const s = S.set;
+  let kind = s.mode === 'mixed' ? (i % 2 ? 'text' : 'choice') : s.mode, options = [];
+  if (kind === 'choice') {
+    options = src.options?.length > 1 ? (s.shuffleOpts ? shuffle(src.options) : src.options)
+      : shuffle([src.correct[0], ...distractors(src, all, 4)]);
+    if (options.length < 2) kind = 'text';
+  }
+  return {src, q: src.q, correct: src.correct, kind, options};
+}
+
+function begin(sources) {
+  const all = pool();
+  if (!sources) {
+    sources = S.set.shuffle ? shuffle(all) : all;
+    if (S.set.count !== 'all') sources = sources.slice(0, +S.set.count);
+  } else if (S.set.shuffle) sources = shuffle(sources);
+  if (!sources.length) return;
+  const items = sources.map((q, i) => makeItem(q, all, i));
+  if (S.set.mode === 'mixed') { const kinds = shuffle(items.map((_, i) => i)); items.forEach((_, i) => items[i] = makeItem(sources[i], all, kinds[i])); }
+  S.test = {items, ans: items.map(() => null), checked: items.map(() => false), i: 0, feedback: S.set.feedback};
+  go('test');
+}
+
+const answered = i => { const a = S.test.ans[i]; return typeof a === 'number' || (typeof a === 'string' && !!a.trim()); };
+const right = i => { const t = S.test, x = t.items[i], a = t.ans[i]; return answered(i) && (x.kind === 'choice' ? x.correct.includes(x.options[a]) : textMatches(a, x.correct)); };
+
+/* ═════════ Экраны ═════════ */
+function go(view) { S.view = view; error = ''; filter = 'all'; render(); window.scrollTo(0, 0); $('#app').focus({preventScroll: true}); }
+
+function home() {
+  const latin = parseDict($('#deckLatin').textContent).entries.length;
+  return `
+  <section class="card stack">
+    <div><h1>Тест из вашего файла</h1><p class="mute">Загрузите список терминов или готовые вопросы — MedTest соберёт тест.</p></div>
+    ${error ? `<div class="err" role="alert">${esc(error)}</div>` : ''}
+    <label class="drop" id="drop">
+      <input class="sr" type="file" id="file" accept=".txt,.csv,.json,.docx,text/plain,text/csv,application/json">
+      <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M4 16v3a1.5 1.5 0 0 0 1.5 1.5h13A1.5 1.5 0 0 0 20 19v-3"/></svg>
+      <strong>Выбрать файл</strong><span class="mute">.docx, .txt, .csv или .json. Можно перетащить сюда</span>
+    </label>
+    <button class="btn wide" data-do="sample">Загрузить тестовый пример</button>
+  </section>
+  <section class="card row between">
+    <div style="flex:1 1 240px"><h2>Латинский язык: дифзачёт</h2><p class="mute">${latin} ${plural(latin, 'термин', 'термина', 'терминов')}: анатомия, клиника, фармация</p></div>
+    <button class="btn main" data-do="latin">Открыть набор</button>
+  </section>
+  <section class="card stack">
+    <h2><label for="draft">Вставить текст</label></h2>
+    <textarea id="draft" placeholder="Сердце - cor&#10;Печень - hepar&#10;Почка - ren">${esc(S.draft)}</textarea>
+    <div><label class="mute" for="format">Формат текста</label>
+    <select id="format">${[['auto', 'Определить автоматически'], ['dict', 'Словарь: термин и перевод'], ['quiz', 'Вопросы с вариантами']].map(([v, t]) => `<option value="${v}" ${S.format === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+    <button class="btn main wide" data-do="paste">Продолжить</button>
+    <details><summary>Какие форматы подходят</summary>
+      <p class="mute">Словарь: каждая пара с новой строки, разделитель — тире, двоеточие или знак равенства. Строка с # в начале открывает новый раздел.</p>
+      <pre># Анатомия
+Сердце - cor
+Печень : hepar
+Почка = ren</pre>
+      <p class="mute">Вопросы: правильный ответ отмечен звёздочкой или строкой «Ответ:». Между вопросами оставьте пустую строку.</p>
+      <pre>1. Сколько шейных позвонков у человека?
+a) 5
+*b) 7
+c) 12
+
+2. Какой гормон снижает глюкозу?
+a) Глюкагон
+b) Инсулин
+Ответ: b</pre>
+    </details>
+  </section>`;
+}
+
+function setup() {
+  const d = S.deck, s = S.set, dict = d.type === 'dict', secs = sections(), all = pool(), n = all.length;
+  const total = dict ? d.entries.length : d.questions.length;
+  const radio = (name, v, t, sub = '') => `<label class="pick"><input type="radio" name="${name}" value="${v}" ${s[name] === v ? 'checked' : ''}><span>${t}${sub ? `<small>${esc(sub)}</small>` : ''}</span></label>`;
+  const check = (name, t) => `<label class="pick"><input type="checkbox" name="${name}" ${s[name] ? 'checked' : ''}><span>${t}</span></label>`;
+  const counts = ['10', '20', '50', '100'].filter(c => +c < n);
+  const count = counts.includes(s.count) ? s.count : 'all', used = count === 'all' ? n : +count;
+  const ex = dict && (d.entries.find(e => !s.off.includes(e.sec)) || d.entries[0]);
+  return `
+  <section class="card stack">
+    <div><h1>${esc(d.title)}</h1>
+    <p class="mute">${dict ? `Словарь: ${total} ${plural(total, 'пара', 'пары', 'пар')}` : `Готовые вопросы: ${total}`}</p></div>
+    ${d.skipped.length ? `<details><summary>Не распознано строк: ${d.skipped.length}</summary><pre>${esc(d.skipped.slice(0, 50).join('\n'))}${d.skipped.length > 50 ? '\n…' : ''}</pre></details>` : ''}
+    <button class="link" data-do="home">Выбрать другой файл</button>
+  </section>
+  <form class="card stack" id="setup" style="gap:26px">
+    ${secs.length > 1 ? `<fieldset><legend>Разделы</legend>${secs.map((x, i) => `<label class="pick"><input type="checkbox" name="sec" value="${i}" ${s.off.includes(x) ? '' : 'checked'}><span>${esc(x || 'Без раздела')}<small>${(d.entries || d.questions).filter(e => e.sec === x).length}</small></span></label>`).join('')}</fieldset>` : ''}
+    <fieldset><legend>Режим ответа</legend>
+      ${radio('mode', 'choice', 'Варианты ответа (тест)')}${radio('mode', 'text', 'Вписывать ответ вручную')}${radio('mode', 'mixed', 'Смешанный режим')}</fieldset>
+    ${dict ? `<fieldset><legend>Направление</legend>${radio('dir', 'ab', 'Слово → Перевод', `${ex.a} → ${ex.b}`)}${radio('dir', 'ba', 'Перевод → Слово', `${ex.b} → ${ex.a}`)}</fieldset>` : ''}
+    <fieldset><legend>Правильный ответ</legend>
+      ${radio('feedback', 'now', 'Показывать сразу после нажатия', 'Режим тренировки')}${radio('feedback', 'end', 'Показать в конце всего теста', 'Режим экзамена')}</fieldset>
+    <fieldset><legend>Порядок</legend>${check('shuffle', 'Перемешать вопросы')}${dict ? '' : check('shuffleOpts', 'Перемешать варианты ответов')}</fieldset>
+    ${counts.length ? `<fieldset><legend>Сколько вопросов</legend><div class="chips">${[...counts, 'all'].map(c => `<label class="chip"><input type="radio" name="count" value="${c}" ${count === c ? 'checked' : ''}><span>${c === 'all' ? `Все (${n})` : c}</span></label>`).join('')}</div></fieldset>` : ''}
+    <button class="btn main wide" ${n ? '' : 'disabled'}>${n ? `Начать тест: ${used} ${plural(used, 'вопрос', 'вопроса', 'вопросов')}` : 'Выберите хотя бы один раздел'}</button>
+  </form>`;
+}
+
+function verdict(i) {
+  const t = S.test, ok = right(i);
+  return `<div class="verdict ${ok ? 'ok' : 'bad'}" role="status"><strong>${ok ? 'Верно' : answered(i) ? 'Неверно' : 'Нет ответа'}</strong>Правильный ответ: ${esc(t.items[i].correct.join(' или '))}</div>`;
+}
+
+function test() {
+  const t = S.test, i = t.i, x = t.items[i], shown = t.checked[i], n = t.items.length, last = i === n - 1;
+  const done = t.items.filter((_, k) => t.feedback === 'now' ? t.checked[k] : answered(k)).length;
+  const state = shown ? `Баллов: ${num(right(i) ? 1 : 0)} из 1,00` : answered(i) && t.feedback === 'end' ? 'Ответ сохранён' : 'Не отвечено';
+  const body = x.kind === 'choice'
+    ? `<p class="hint" id="hint">Выберите один ответ:</p><div class="opts ${shown ? 'locked' : ''}" role="radiogroup" aria-labelledby="qtext hint">${x.options.map((o, k) => {
+        const good = shown && x.correct.includes(o), bad = shown && !good && t.ans[i] === k;
+        return `<label class="opt ${good ? 'ok' : bad ? 'bad' : ''}"><input type="radio" name="opt" value="${k}" ${t.ans[i] === k ? 'checked' : ''} ${shown ? 'disabled' : ''}><b>${LETTERS[k] || k + 1}.</b><span>${esc(o)}</span>${good ? '<span class="mark">Верно</span>' : bad ? '<span class="mark">Неверно</span>' : ''}</label>`; }).join('')}</div>`
+    : `<form id="typed" class="stack"><input type="text" id="answer" class="${shown ? (right(i) ? 'ok' : 'bad') : ''}" placeholder="Введите ваш ответ..." aria-labelledby="qtext" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" value="${esc(t.ans[i] ?? '')}" ${shown ? 'readonly' : ''}>
+       ${t.feedback === 'now' && !shown ? '<div class="row"><button class="btn main">Проверить</button><button type="button" class="btn" data-do="reveal">Не знаю</button></div>' : ''}</form>`;
+  return `
+  <div><div class="row between mute" style="margin-bottom:6px"><span>Вопрос ${i + 1} из ${n}</span><span>Отвечено: ${done}</span></div>
+  <div class="progress" aria-hidden="true"><i style="width:${done / n * 100}%"></i></div></div>
+  <section class="card">
+    <div class="qhead"><span class="qnum">Вопрос ${i + 1}</span><span class="qstate" id="qstate">${state}</span></div>
+    <h1 class="qtext" id="qtext">${esc(x.q)}</h1>
+    ${body}${shown ? verdict(i) : ''}
+  </section>
+  <div class="row between nav">
+    <button class="btn" data-do="prev" ${i ? '' : 'disabled'}>Назад</button>
+    ${last ? '<button class="btn main" data-do="finish">Завершить тест</button>' : '<button class="btn main" data-do="next" id="next">Далее</button>'}
+  </div>`;
+}
+
+function results() {
+  const t = S.test, n = t.items.length, ok = t.items.filter((_, i) => right(i)).length, pct = Math.round(ok / n * 100), wrong = n - ok;
+  const rows = t.items.map((x, i) => {
+    const good = right(i), given = x.kind === 'choice' ? x.options[t.ans[i]] : t.ans[i];
+    if (filter === 'bad' && good) return '';
+    return `<div class="res"><span class="dot ${good ? 'ok' : ''}" role="img" aria-label="${good ? 'Верно' : 'Неверно'}">${good ? '✓' : '✕'}</span><p class="q">${i + 1}. ${esc(x.q)}</p>
+      <p>${answered(i) ? `${good ? 'Верно' : 'Неверно'}. Ваш ответ: ${esc(given)}` : 'Нет ответа'}</p>${good ? '' : `<p>Правильный ответ: <strong>${esc(x.correct.join(' или '))}</strong></p>`}</div>`;
+  }).join('');
+  return `
+  <section class="card stack" style="gap:20px">
+    <div class="score"><div class="ring" style="--p:${pct}">${pct}%</div>
+      <div><h1>Тест завершён</h1><p class="big">Баллов: ${num(ok)} из ${num(n)}</p><p class="mute">Верно: ${ok}, с ошибкой: ${wrong}</p></div></div>
+    <div class="row actions">
+      ${wrong ? '<button class="btn main" data-do="errors">Повторить только ошибки</button>' : ''}
+      <button class="btn ${wrong ? '' : 'main'}" data-do="again">Пройти заново</button>
+      <button class="btn" data-do="setup">Изменить настройки</button>
+    </div>
+  </section>
+  <section class="card">
+    <div class="row between" style="margin-bottom:14px"><h2>Все вопросы</h2>
+      <div class="chips">${[['all', `Все (${n})`], ['bad', `Ошибки (${wrong})`]].map(([v, l]) => `<label class="chip"><input type="radio" name="filter" value="${v}" ${filter === v ? 'checked' : ''}><span>${l}</span></label>`).join('')}</div></div>
+    ${rows || '<p class="mute">Ошибок нет.</p>'}
+  </section>`;
+}
+
+function initials() {
+  const w = clean(S.name).split(' ').filter(Boolean);
+  $('#avatar').textContent = !w.length ? 'СТ' : (w.length > 1 ? [...w[0]][0] + [...w[1]][0] : [...w[0]].slice(0, 2).join('')).toUpperCase();
+}
+function render() {
+  $('#app').innerHTML = {home, setup, test, results}[S.view]();
+  initials(); save();
+}
+
+/* ═════════ Действия ═════════ */
+function useDeck(parsed, title) {
+  const list = parsed.entries || parsed.questions;
+  if (!list.length) throw new Error(parsed.type === 'quiz'
+    ? 'Не нашлось вопросов с отмеченным правильным ответом. Поставьте * перед верным вариантом или добавьте строку «Ответ:».'
+    : 'Не удалось найти ни терминов, ни вопросов. Проверьте формат: «Слово - Перевод» или вопрос с вариантами и пометкой верного ответа.');
+  S.deck = {...parsed, title};
+  S.set.off = [];
+  S.test = null;
+  go('setup');
+}
+function attempt(fn) { try { fn(); } catch (e) { fail(e); } }
+function fail(e) { error = e.message || 'Не удалось прочитать файл.'; render(); window.scrollTo(0, 0); }
+async function openFile(f) {
+  if (!f) return;
+  try {
+    if (/\.(doc|pdf|rtf|odt|xlsx?|pptx?)$/i.test(f.name)) throw new Error('Этот тип файла не поддерживается. Сохраните его как .docx или .txt либо вставьте текст в поле ниже.');
+    const buf = await f.arrayBuffer();
+    const docx = /\.docx$/i.test(f.name);
+    useDeck(parseAny(docx ? await readDocx(buf) : decode(buf), docx ? '' : f.name), f.name.replace(/\.[^.]+$/, '').replace(/_+/g, ' ').trim() || f.name);
+  } catch (e) { fail(e); }
+}
+function move(i) { S.test.i = i; render(); window.scrollTo(0, 0); const a = $('#answer'); if (a && !a.readOnly) a.focus({preventScroll: true}); else $('#app').focus({preventScroll: true}); }
+function reveal() { S.test.checked[S.test.i] = true; render(); ($('#next') || $('[data-do=finish]')).focus({preventScroll: true}); }
+function finish() {
+  const left = S.test.items.filter((_, i) => S.test.feedback === 'now' ? !S.test.checked[i] : !answered(i)).length;
+  const end = () => {
+    if (S.test.feedback === 'now') S.test.items.forEach((_, i) => { if (!S.test.checked[i]) S.test.ans[i] = null; });
+    S.test.checked.fill(true); go('results');
+  };
+  if (left) ask(`Без ответа осталось вопросов: ${left}. Они будут засчитаны как ошибки.`, 'Завершить тест', end); else end();
+}
+let onYes = null;
+function ask(text, yes, fn) {
+  onYes = fn;
+  $('#ask').innerHTML = `<div class="stack"><p id="askText">${esc(text)}</p><div class="row"><button class="btn main" data-do="yes">${esc(yes)}</button><button class="btn" data-do="no">Вернуться</button></div></div>`;
+  $('#ask').showModal();
+}
+/* Уход с незаконченного теста требует подтверждения */
+const leave = view => S.view === 'test' ? ask('Тест не закончен. Если выйти, ответы не сохранятся.', 'Выйти из теста', () => { S.test = null; go(view); }) : go(view);
+
+function openMenu() {
+  const t = S.view === 'test' && S.test;
+  $('#menu').innerHTML = `
+    <div class="row between"><strong class="brand">MedTest</strong><button class="btn" data-do="close">Закрыть</button></div>
+    ${t ? `<div class="stack"><h2>Навигация по тесту</h2><div class="grid">${t.items.map((_, i) => `<button class="cell ${t.checked[i] ? (right(i) ? 'ok' : 'bad') : answered(i) && t.feedback === 'end' ? 'done' : ''} ${i === t.i ? 'now' : ''}" data-q="${i}" aria-label="Вопрос ${i + 1}">${i + 1}</button>`).join('')}</div><button class="btn main" data-do="finish">Завершить тест</button></div>` : ''}
+    <div style="display:grid"><button class="link" data-do="menuHome">Загрузить файл</button>${S.deck && S.view !== 'setup' ? '<button class="link" data-do="menuSetup">Настройки теста</button>' : ''}</div>
+    <div><label class="mute" for="name">Ваше имя (для инициалов)</label><input type="text" id="name" maxlength="60" value="${esc(S.name)}" autocomplete="name"></div>`;
+  $('#menu').showModal();
+}
+
+const DO = {
+  sample: () => attempt(() => useDeck(parseAny($('#deckSample').textContent), 'Тестовый пример')),
+  latin: () => attempt(() => useDeck(parseDict($('#deckLatin').textContent), 'Латинский язык: дифзачёт')),
+  paste: () => attempt(() => { if (!S.draft.trim()) throw new Error('Поле пустое. Вставьте текст со словами или вопросами.'); useDeck(parseAny(S.draft, '', S.format), 'Вставленный текст'); }),
+  home: () => go('home'), setup: () => go('setup'),
+  prev: () => move(S.test.i - 1), next: () => move(S.test.i + 1),
+  reveal: () => { S.test.ans[S.test.i] = null; reveal(); },
+  finish: () => { $('#menu').close(); finish(); },
+  again: () => begin(S.test.items.map(x => x.src)),
+  errors: () => begin(S.test.items.filter((_, i) => !right(i)).map(x => x.src)),
+  yes: () => { $('#ask').close(); onYes?.(); }, no: () => $('#ask').close(), close: () => $('#menu').close(),
+  menuHome: () => { $('#menu').close(); leave('home'); }, menuSetup: () => { $('#menu').close(); leave('setup'); },
+};
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-do],[data-q]');
+  if (b) { if (b.dataset.q) { $('#menu').close(); move(+b.dataset.q); } else DO[b.dataset.do](); }
+  else if (e.target.id === 'menu' && e.clientX > e.target.getBoundingClientRect().right) e.target.close();
+});
+$('#burger').onclick = openMenu;
+$('#avatar').onclick = () => { openMenu(); $('#name').focus(); };
+
+document.addEventListener('input', e => {
+  const {id, value} = e.target;
+  if (id === 'draft') S.draft = value;
+  else if (id === 'name') { S.name = value; initials(); }
+  else if (id === 'answer') { S.test.ans[S.test.i] = value; if (S.test.feedback === 'end') $('#qstate').textContent = value.trim() ? 'Ответ сохранён' : 'Не отвечено'; }
+  else return;
+  save();
+});
+document.addEventListener('change', e => {
+  const {id, name, value, checked, type} = e.target;
+  if (id === 'file') return void openFile(e.target.files[0]);
+  if (id === 'format') { S.format = value; return save(); }
+  if (name === 'opt') {
+    S.test.ans[S.test.i] = +value;
+    if (S.test.feedback === 'now') return reveal();
+    $('#qstate').textContent = 'Ответ сохранён'; return save();
+  }
+  if (name === 'filter') { filter = value; render(); return $('[name=filter]:checked').focus({preventScroll: true}); }
+  if (!e.target.closest('#setup')) return;
+  if (name === 'sec') { const s = sections()[value]; S.set.off = checked ? S.set.off.filter(x => x !== s) : [...S.set.off, s]; }
+  else S.set[name] = type === 'checkbox' ? checked : value;
+  render();
+  document.querySelector(type === 'checkbox' && name !== 'sec' ? `[name=${name}]` : `[name=${name}][value="${value}"]`)?.focus({preventScroll: true});
+});
+document.addEventListener('submit', e => {
+  e.preventDefault();
+  if (e.target.id === 'setup') return begin();
+  const t = S.test;
+  if (t.checked[t.i] || t.feedback === 'end') { if (t.i < t.items.length - 1) move(t.i + 1); else finish(); }
+  else if (answered(t.i)) reveal(); else $('#answer').focus();
+});
+/* В тренировке стрелки только переводят фокус, иначе ответ засчитался бы случайно. Выбор — пробелом */
+document.addEventListener('keydown', e => {
+  if (e.target.name !== 'opt' || S.test.feedback !== 'now' || !/^Arrow/.test(e.key)) return;
+  e.preventDefault();
+  const r = [...document.querySelectorAll('[name=opt]')], d = /Down|Right/.test(e.key) ? 1 : -1;
+  r[(r.indexOf(e.target) + d + r.length) % r.length].focus();
+});
+for (const type of ['dragover', 'dragleave', 'drop']) document.addEventListener(type, e => {
+  e.preventDefault();
+  $('#drop')?.classList.toggle('over', type === 'dragover');
+  if (type === 'drop' && S.view === 'home') openFile(e.dataTransfer.files[0]);
+});
+
+render();
+window.MedTest = {parseAny, parseCsv, readDocx, textMatches, norm};
+}
+</script>
+</body>
+</html>
